@@ -9,10 +9,6 @@
     "prettier": "^3.9.10",
     "pyright": "^1.1.414"
   },
-  "hooks": {
-    "pre-commit": "lint-staged",
-    "commit-msg": "commitlint"
-  },
   "lint-staged": {
     "*.{md,yaml,json,js}": [
       "prettier --check"

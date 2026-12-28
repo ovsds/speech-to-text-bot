@@ -29,47 +29,80 @@ jobs:
 
       - name: Get latest image tag
         id: get_tag
-        uses: pozetroninc/github-action-get-latest-release@2a61c339ea7ef0a336d1daa35ef0cb1418e7676c # v0.8.0
-        with:
-          owner: ${{ github.repository_owner }}
-          repo: ${{ github.event.repository.name }}
-          excludes: prerelease, draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          tag="$(gh release list --repo "$REPOSITORY" --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq '.[0].tagName // ""')"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
       - name: Scan image for vulnerabilities
         id: scan
-        uses: ovsds/run-with-output-action@9bc0dcb1df5b70d1704c709f9cc0f40d260a5f40 # v1.4.0
+        if: steps.get_tag.outputs.tag != ''
         continue-on-error: true
-        with:
-          run: |
-            IMAGE_REGISTRY="ghcr.io/${{ github.repository_owner }}" \
-            IMAGE_NAME="${{ github.event.repository.name }}" \
-            IMAGE_TAG="${{ steps.get_tag.outputs.release }}" \
-            mise run ci-image-scan
+        env:
+          IMAGE_REGISTRY: ghcr.io/${{ github.repository_owner }}
+          IMAGE_NAME: ${{ github.event.repository.name }}
+          IMAGE_TAG: ${{ steps.get_tag.outputs.tag }}
+        run: |
+          set -o pipefail
+          mise run ci-image-scan | tee "$RUNNER_TEMP/scan-report.txt"
 
       - name: Scan worker image for vulnerabilities
         id: scan_worker
-        uses: ovsds/run-with-output-action@9bc0dcb1df5b70d1704c709f9cc0f40d260a5f40 # v1.4.0
+        if: steps.get_tag.outputs.tag != ''
         continue-on-error: true
-        with:
-          run: |
-            IMAGE_REGISTRY="ghcr.io/${{ github.repository_owner }}" \
-            IMAGE_NAME="${{ github.event.repository.name }}" \
-            IMAGE_TAG="worker-${{ steps.get_tag.outputs.release }}" \
-            mise run ci-image-scan
+        env:
+          IMAGE_REGISTRY: ghcr.io/${{ github.repository_owner }}
+          IMAGE_NAME: ${{ github.event.repository.name }}
+          IMAGE_TAG: worker-${{ steps.get_tag.outputs.tag }}
+        run: |
+          set -o pipefail
+          mise run ci-image-scan | tee "$RUNNER_TEMP/scan-worker-report.txt"
+
+      - name: Cut reports
+        id: report
+        if: steps.get_tag.outputs.tag != ''
+        env:
+          LIMIT: 60000
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          body="$RUNNER_TEMP/scan-body.md"
+          header='## Vulnerabilities found'
+          fence='```'
+          note="The report is cut to fit the issue; the whole report is in the run log: $RUN_URL"
+          # A fixed half per report keeps both reports in the issue even when one is huge
+          section_limit=$(((LIMIT - $(printf '%s\n' "$header" | wc -c)) / 2))
+          section() {
+            local title="$1" report="$2" size budget
+            size=$(($(printf '%s\n%s\n%s\n' "$title" "$fence" "$fence" | wc -c) + $(sed -e '$a\' "$report" | wc -c)))
+            printf '%s\n%s\n' "$title" "$fence"
+            if [ "$size" -gt "$section_limit" ]; then
+              budget=$((section_limit - $(printf '%s\n%s\n%s\n%s\n' "$title" "$fence" "$fence" "$note" | wc -c)))
+              head -c "$budget" "$report" | sed '$d'
+              printf '%s\n%s\n' "$fence" "$note"
+            else
+              sed -e '$a\' "$report"
+              printf '%s\n' "$fence"
+            fi
+          }
+          {
+            printf '%s\n' "$header"
+            section '### Backend' "$RUNNER_TEMP/scan-report.txt"
+            section '### Backend Worker' "$RUNNER_TEMP/scan-worker-report.txt"
+          } > "$body"
+          delimiter="EOF-$(od -An -tx1 -N16 /dev/urandom | tr -d ' \n')"
+          {
+            echo "body<<$delimiter"
+            cat "$body"
+            echo "$delimiter"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Report vulnerabilities
+        if: steps.get_tag.outputs.tag != ''
         uses: ovsds/create-or-update-unique-issue-action@e5d7437e9f6acd688d3b09834d0494a732d87d2d # v1.1.1
         with:
-          title: "Security scan issues for ${{ steps.get_tag.outputs.release }}"
-          body: |
-            ## Vulnerabilities found
-            ### Backend
-            ```
-            ${{ steps.scan.outputs.stdout }}
-            ```
-            ### Backend Worker
-            ```
-            ${{ steps.scan_worker.outputs.stdout }}
-            ```
+          title: "Security scan issues for ${{ steps.get_tag.outputs.tag }}"
+          body: ${{ steps.report.outputs.body }}
           unique-title-includes: "Security scan issues for "
-          close: ${{ steps.scan.outputs.exit_code == 0 && steps.scan_worker.outputs.exit_code == 0 }}
+          close: ${{ steps.scan.outcome == 'success' && steps.scan_worker.outcome == 'success' }}

@@ -46,7 +46,7 @@ run = [
   { task = "//backend:lint" },
 
   "echo 'Running GHA checks...'",
-  'GH_TOKEN="$(gh auth token)" zizmor .',
+  'GH_TOKEN="${GH_TOKEN:-$(gh auth token)}" zizmor .',
 ]
 
 [tasks.lint-fix]
@@ -61,7 +61,7 @@ run = [
   { task = "//backend:lint-fix" },
 
   "echo 'Running GHA checks...'",
-  'GH_TOKEN="$(gh auth token)" zizmor .',
+  'GH_TOKEN="${GH_TOKEN:-$(gh auth token)}" zizmor .',
 ]
 
 [tasks.test]
@@ -82,6 +82,10 @@ run = [
   { task = "//.scripts:clean" },
 
   { task = "//backend:clean" },
+
+  "echo 'Cleaning artifacts and worktrees...'",
+  "rm -rf artifacts",
+  "git worktree prune || true",
 ]
 
 [tasks.dependencies-update]
@@ -129,7 +133,7 @@ run = [
     project_slug='speech-to-text-bot' \
     node_version='v26.12.0' \
     python_version='3.14.8' \
-    github_workflow_runs_on='ubuntu-latest' \
+    github_workflow_runs_on='{{ '{% raw %}' }}ubuntu-latest{{ '{% endraw %}' }}' \
     owner_name='Dmitry Ovsiannikov' \
     owner_github_login='ovsds' \
     scripts='true' \
@@ -148,7 +152,7 @@ run = [
 
   "echo 'Relocking .scripts for the rendered pyproject.toml...'",
   "rm -rf .scripts/.venv",
-  "cd .scripts && mise exec -- poetry lock",
+  "cd .scripts && mise exec -- uv lock",
 ]
 
 [tasks.configure-builder]

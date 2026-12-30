@@ -227,10 +227,10 @@ run = [
     service_short_slug='backend' \
     python_version='3.14.8' \
     with_trivy='true' \
-    with_ngrok='true' \
     with_docker='true' \
-    with_aiogram_utils='true' \
     with_aiohttp_utils='true' \
+    with_http_server='false' \
+    with_prometheus='false' \
     with_json_utils='true'
   ''',
 

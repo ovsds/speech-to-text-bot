@@ -238,8 +238,11 @@ class Application:
         aiohttp_liveness_probe_handler = aiohttp_utils.LivenessProbeHandler()
         aiohttp_url_dispatcher.add_route("GET", "/api/v1/health/liveness", aiohttp_liveness_probe_handler.process)
 
-        aiohttp_readiness_probe_handler = aiohttp_utils.ReadinessProbeHandler(
+        aiohttp_readiness_service = aiohttp_utils.ReadinessService(
             subsystems=aiohttp_subsystem_readiness_callbacks,
+        )
+        aiohttp_readiness_probe_handler = aiohttp_utils.ReadinessProbeHandler(
+            readiness_service=aiohttp_readiness_service,
         )
         aiohttp_url_dispatcher.add_route("GET", "/api/v1/health/readiness", aiohttp_readiness_probe_handler.process)
 

@@ -12,7 +12,7 @@
 #### Logging
 
 - `LOGS__LEVEL` - logging level, can be one of `DEBUG`, `INFO`, `WARNING`, `ERROR`. Default is `INFO`.
-- `LOGS__FORMAT` - logging format string, passed to python logging formatter. Default is `%(asctime)s - %(name)s - %(levelname)s - %(message)s`.
+- `LOGS__FORMAT` - logging format string, passed to python logging formatter. Default is `%(asctime)s | %(name)s | %(levelname)s | %(message)s`.
 
 #### Server
 

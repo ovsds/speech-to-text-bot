@@ -7,7 +7,7 @@ import aiogram
 import aiogram.filters as aiogram_filters
 import aiogram.types as aiogram_types
 
-import lib.utils.aiogram as aiogram_utils
+import lib.aiogram.utils as aiogram_utils
 import lib.utils.pydantic as pydantic_utils
 import lib.voice.models as voice_models
 import lib.voice.services as voice_services

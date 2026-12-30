@@ -13,11 +13,12 @@ import aiohttp.web as aiohttp_web
 import temporalio.client as temporalio_client
 
 import lib.aiogram.handlers as aiogram_handlers
+import lib.aiogram.utils as aiogram_utils
 import lib.aiohttp.handlers as aiohttp_handlers
+import lib.aiohttp.logging as aiohttp_logging
 import lib.app.errors as app_errors
 import lib.app.settings as app_settings
 import lib.utils.aiobotocore as aiobotocore_utils
-import lib.utils.aiogram as aiogram_utils
 import lib.utils.aiohttp as aiohttp_utils
 import lib.utils.lifecycle as lifecycle_utils
 import lib.utils.logging as logging_utils
@@ -266,7 +267,7 @@ class Application:
                     app=aiohttp_app,
                     host=settings.server.host,
                     port=settings.server.port,
-                    print=aiohttp_utils.PrintLogger(),
+                    print=aiohttp_logging.PrintLogger(),
                 ),
                 name="aiohttp_app",
             )

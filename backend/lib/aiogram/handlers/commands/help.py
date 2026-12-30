@@ -5,7 +5,7 @@ import aiogram
 import aiogram.filters as aiogram_filters
 import aiogram.types as aiogram_types
 
-import lib.utils.aiogram as aiogram_utils
+import lib.aiogram.utils as aiogram_utils
 
 HELP_MESSAGE_TEMPLATE = (
     "This bot is a simple bot that converts voice/video messages to text. "
